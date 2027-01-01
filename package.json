@@ -42,10 +42,23 @@
     "appId": "app.smooth.music",
     "productName": "Smooth Music",
     "asar": true,
-    "asarUnpack": ["server/bin/**"],
-    "files": ["dist/**/*", "electron/**/*", "server/**/*", "package.json", "node_modules/**/*"],
-    "directories": { "output": "release" },
-    "win": { "target": "portable", "icon": "public/icon.ico" },
+    "asarUnpack": [
+      "server/bin/**"
+    ],
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "server/**/*",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "portable",
+      "icon": "public/icon.ico"
+    },
     "nsis": {
       "artifactName": "Smooth-Music-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
@@ -61,5 +74,6 @@
       "installerHeaderIcon": "public/icon.ico"
     },
     "artifactName": "Smooth-Music-${version}-${arch}.${ext}"
-  }
+  },
+  "license": "MIT"
 }
