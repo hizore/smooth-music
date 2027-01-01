@@ -27,9 +27,10 @@ function DesktopTitlebar() {
 function AppShell() {
   const { page, showNowPlaying, settings } = useApp();
   const mainScroll = useRef<HTMLDivElement>(null);
+  const customTitlebar = isDesktop() && (window.smoothDesktop?.platform || 'win32') === 'win32';
   useEffect(() => { mainScroll.current?.scrollTo({ top: 0, behavior: 'instant' }); }, [page]);
-  return <div className={`app-shell ${isDesktop() ? 'is-desktop' : ''} ${showNowPlaying ? '' : 'without-now-playing'} ${settings.sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-    {isDesktop() && <DesktopTitlebar />}
+  return <div className={`app-shell ${customTitlebar ? 'is-desktop' : ''} ${showNowPlaying ? '' : 'without-now-playing'} ${settings.sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+    {customTitlebar && <DesktopTitlebar />}
     <div className="app-ambient" aria-hidden="true"><div className="ambient-glow ambient-violet" /><div className="ambient-glow ambient-rose" /><div className="ambient-glow ambient-blue" /></div>
     <Sidebar />
     <div className="workspace">

@@ -38,6 +38,7 @@ async function getUiState() {
 
 const bridge = {
   isDesktop: true,
+  platform: process.platform,
   login: () => invoke('auth:login'),
   logout: () => invoke('auth:logout'),
   getAuthStatus: () => invoke('auth:status'),

@@ -70,9 +70,18 @@ const VERSION_RE = /\b\d{4}\.\d{1,2}\.\d{1,2}\b/;
 let ytDlpProbeCache = null;
 let ffmpegProbeCache = null;
 
+function ensurePosixExec(filePath) {
+  if (process.platform === 'win32') return;
+  try { if (fs.statSync(filePath).isFile()) fs.chmodSync(filePath, 0o755); } catch { /* System-owned files may not be writable. */ }
+}
+
 export async function findYtDlp(dataDir, { force = false, extraCandidates } = {}) {
   if (!force && !extraCandidates && ytDlpProbeCache && Date.now() - ytDlpProbeCache.checkedAt < 10 * 60_000) return ytDlpProbeCache.value;
   const names = process.platform === 'win32' ? ['yt-dlp.exe'] : ['yt-dlp'];
+  if (process.platform !== 'win32') {
+    ensurePosixExec(path.join(dataDir, 'bin', 'yt-dlp'));
+    ensurePosixExec(path.join(bundledBin, 'yt-dlp'));
+  }
   const fileCandidates = extraCandidates || await executableCandidates(names, {
     configured: process.env.SMOOTH_YTDLP,
     extraPaths: [
@@ -104,6 +113,10 @@ export async function findYtDlp(dataDir, { force = false, extraCandidates } = {}
 export async function findFfmpeg(dataDir, { force = false, extraCandidates } = {}) {
   if (!force && !extraCandidates && ffmpegProbeCache && Date.now() - ffmpegProbeCache.checkedAt < 10 * 60_000) return ffmpegProbeCache.value;
   const names = process.platform === 'win32' ? ['ffmpeg.exe'] : ['ffmpeg'];
+  if (process.platform !== 'win32') {
+    ensurePosixExec(path.join(dataDir, 'bin', 'ffmpeg'));
+    ensurePosixExec(path.join(bundledBin, 'ffmpeg'));
+  }
   const candidates = extraCandidates || await executableCandidates(names, {
     configured: process.env.SMOOTH_FFMPEG,
     extraPaths: [
@@ -186,6 +199,7 @@ async function seedFromBundled(source, destination) {
   try {
     await fs.promises.copyFile(source, partial);
     await fs.promises.rename(partial, destination);
+    ensurePosixExec(destination);
     return true;
   } catch {
     await fs.promises.rm(partial, { force: true }).catch(() => {});
@@ -289,13 +303,15 @@ export async function verifiedBinary(url, checksumUrl, filename, destination, op
 
 export async function ensureYtDlp(dataDir, { signal } = {}) {
   if (signal?.aborted) throw new ServiceError('Загрузка отменена.', 409, 'CANCELLED');
+  const isWin = process.platform === 'win32';
+  const isLinux = process.platform === 'linux';
   const binDir = path.join(dataDir, 'bin');
-  const destination = path.join(binDir, 'yt-dlp.exe');
+  const destination = path.join(binDir, isWin ? 'yt-dlp.exe' : 'yt-dlp');
   const installed = await findYtDlp(dataDir);
   if (installed) {
     // Run yt-dlp from the stable user-data folder rather than a Temp portable extraction
     // (no Mark-of-the-Web, no SmartScreen re-prompt per launch, survives temp cleanup).
-    if (process.platform === 'win32' && installed.prefix.length === 0 && path.resolve(installed.command) !== path.resolve(destination)) {
+    if (isWin && installed.prefix.length === 0 && path.resolve(installed.command) !== path.resolve(destination)) {
       if (await seedFromBundled(installed.command, destination)) {
         const seeded = await findYtDlp(dataDir, { force: true });
         if (seeded) return seeded;
@@ -303,27 +319,29 @@ export async function ensureYtDlp(dataDir, { signal } = {}) {
     }
     return installed;
   }
-  if (process.platform !== 'win32') {
+  if (!isWin && !isLinux) {
     throw new ServiceError('Установите yt-dlp: python3 -m pip install -U yt-dlp. Затем повторите загрузку.', 503, 'YTDLP_MISSING');
   }
   await fs.promises.mkdir(binDir, { recursive: true, mode: 0o700 });
 
   // Before touching the network, copy our already-bundled yt-dlp into the stable user data folder.
-  // That avoids Temp/Mark-of-the-Web execution issues and works offline.
-  if (await seedFromBundled(path.join(bundledBin, 'yt-dlp.exe'), destination)) {
+  if (await seedFromBundled(path.join(bundledBin, isWin ? 'yt-dlp.exe' : 'yt-dlp'), destination)) {
     const seeded = await findYtDlp(dataDir, { force: true });
     if (seeded) return seeded;
   }
 
+  // On Linux download the official standalone yt-dlp_linux binary (no Python required).
+  const assetName = isWin ? 'yt-dlp.exe' : 'yt-dlp_linux';
   try {
     await verifiedBinary(
-      'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe',
+      `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${assetName}`,
       'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS',
-      'yt-dlp.exe', destination, { signal, maxBytes: 80_000_000 }, 'yt-dlp/yt-dlp',
+      assetName, destination, { signal, maxBytes: 120_000_000 }, 'yt-dlp/yt-dlp',
     );
+    ensurePosixExec(destination);
   } catch (error) {
     if (signal?.aborted) throw new ServiceError('Загрузка отменена.', 409, 'CANCELLED');
-    throw new ServiceError(`Не удалось подготовить yt-dlp. Встроенная копия не запустилась, а скачивание не удалось. ${error.message}`, 503, 'YTDLP_MISSING');
+    throw new ServiceError(`Не удалось подготовить yt-dlp автоматически. Проверьте интернет или установите yt-dlp вручную (pip install -U yt-dlp). ${error.message}`, 503, 'YTDLP_MISSING');
   }
   const result = await findYtDlp(dataDir, { force: true });
   if (!result) throw new ServiceError('Загруженный yt-dlp не запустился в системе.', 503, 'YTDLP_MISSING');
@@ -347,39 +365,47 @@ async function locateFile(directory, name, depth = 0) {
 export async function ensureFfmpeg(dataDir, { signal } = {}) {
   const installed = await findFfmpeg(dataDir);
   if (installed) return installed;
-  if (process.platform !== 'win32') {
-    throw new ServiceError('Установите ffmpeg, например: sudo apt install ffmpeg. Для скачивания аудио он обязателен.', 503, 'FFMPEG_MISSING');
+  const isWin = process.platform === 'win32';
+  const isLinux = process.platform === 'linux';
+  if (!isWin && !isLinux) {
+    throw new ServiceError('Установите ffmpeg, например: brew install ffmpeg (macOS). Для скачивания аудио он обязателен.', 503, 'FFMPEG_MISSING');
   }
   const binDir = path.join(dataDir, 'bin');
   const temporary = path.join(binDir, `.ffmpeg-${randomUUID()}`);
-  const archive = `${temporary}.zip`;
+  const archive = `${temporary}.${isWin ? 'zip' : 'tar.xz'}`;
   await fs.promises.mkdir(binDir, { recursive: true, mode: 0o700 });
   try {
-    const filename = 'ffmpeg-master-latest-win64-gpl.zip';
+    const filename = isWin ? 'ffmpeg-master-latest-win64-gpl.zip' : 'ffmpeg-master-latest-linux64-gpl.tar.xz';
     await verifiedBinary(
       `https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/${filename}`,
       'https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/checksums.sha256',
-      filename, archive, { signal, maxBytes: 220_000_000 }, 'yt-dlp/FFmpeg-Builds',
+      filename, archive, { signal, maxBytes: 260_000_000 }, 'yt-dlp/FFmpeg-Builds',
     );
     await fs.promises.mkdir(temporary, { recursive: true, mode: 0o700 });
     // A verified, fixed upstream archive is extracted without a shell. No user path reaches this process.
-    const extraction = await runCapture('tar.exe', ['-xf', archive, '-C', temporary], { timeout: 120_000 });
+    const extraction = await runCapture(isWin ? 'tar.exe' : 'tar', ['-xf', archive, '-C', temporary], { timeout: 120_000 });
     if (extraction.code !== 0) throw new Error('Не удалось распаковать официальный архив ffmpeg.');
-    const ffmpeg = await locateFile(temporary, 'ffmpeg.exe');
+    const ffmpeg = await locateFile(temporary, isWin ? 'ffmpeg.exe' : 'ffmpeg');
     if (!ffmpeg) throw new Error('В архиве ffmpeg нет нужного файла.');
-    await fs.promises.copyFile(ffmpeg, path.join(binDir, 'ffmpeg.exe'));
-    const ffprobe = await locateFile(temporary, 'ffprobe.exe');
-    if (ffprobe) await fs.promises.copyFile(ffprobe, path.join(binDir, 'ffprobe.exe'));
+    const destFfmpeg = path.join(binDir, isWin ? 'ffmpeg.exe' : 'ffmpeg');
+    await fs.promises.copyFile(ffmpeg, destFfmpeg);
+    ensurePosixExec(destFfmpeg);
+    const ffprobe = await locateFile(temporary, isWin ? 'ffprobe.exe' : 'ffprobe');
+    if (ffprobe) {
+      const destProbe = path.join(binDir, isWin ? 'ffprobe.exe' : 'ffprobe');
+      await fs.promises.copyFile(ffprobe, destProbe);
+      ensurePosixExec(destProbe);
+    }
     const license = await locateFile(temporary, 'LICENSE');
     if (license) await fs.promises.copyFile(license, path.join(binDir, 'LICENSE-ffmpeg.txt'));
   } catch (error) {
     if (signal?.aborted) throw new ServiceError('Загрузка отменена.', 409, 'CANCELLED');
-    throw new ServiceError(`Не удалось подготовить ffmpeg. Установите ffmpeg вручную и повторите загрузку. ${error.message}`, 503, 'FFMPEG_MISSING');
+    throw new ServiceError(`Не удалось подготовить ffmpeg автоматически. Установите его вручную (например, sudo apt install ffmpeg) и повторите загрузку. ${error.message}`, 503, 'FFMPEG_MISSING');
   } finally {
     await fs.promises.rm(archive, { force: true }).catch(() => {});
     await fs.promises.rm(temporary, { recursive: true, force: true }).catch(() => {});
   }
-  const result = await findFfmpeg(dataDir);
+  const result = await findFfmpeg(dataDir, { force: true });
   if (!result) throw new ServiceError('Не удалось запустить ffmpeg.', 503, 'FFMPEG_MISSING');
   return result;
 }

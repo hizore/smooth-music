@@ -4,8 +4,10 @@
   "private": true,
   "description": "A calm, glass-inspired YouTube Music desktop player with Google sign-in, downloads and Discord Rich Presence.",
   "author": "Smooth Music",
+  "homepage": "https://github.com/hizore/smooth-music",
   "main": "electron/main.cjs",
   "type": "module",
+  "desktopName": "smooth-music.desktop",
   "scripts": {
     "dev": "concurrently -k -n api,web \"node server/index.mjs\" \"vite --host 0.0.0.0\"",
     "dev:web": "vite --host 0.0.0.0",
@@ -17,6 +19,7 @@
     "build:desktop": "npm run build && electron-builder --win portable",
     "build:installer": "npm run build && electron-builder --win nsis --x64",
     "build:release": "npm run build && electron-builder --win portable nsis --x64",
+    "build:linux": "npm run build && electron-builder --linux AppImage deb --x64",
     "prepare:bin": "node scripts/prepare-bin.mjs",
     "test": "vitest run"
   },
@@ -72,6 +75,20 @@
       "installerIcon": "public/icon.ico",
       "uninstallerIcon": "public/icon.ico",
       "installerHeaderIcon": "public/icon.ico"
+    },
+    "linux": {
+      "target": [
+        { "target": "AppImage", "arch": ["x64"] },
+        { "target": "deb", "arch": ["x64"] }
+      ],
+      "category": "AudioVideo",
+      "maintainer": "hizore <hizore@vk.com>",
+      "syncDesktopName": true,
+      "icon": "public/icon-512.png",
+      "executableName": "smooth-music",
+      "synopsis": "Smooth Music — плеер YouTube Music",
+      "description": "Smooth Music — настольный плеер YouTube Music с локальной музыкой, рекомендациями Волна и Discord Rich Presence.",
+      "artifactName": "Smooth-Music-${version}-linux-${arch}.${ext}"
     },
     "artifactName": "Smooth-Music-${version}-${arch}.${ext}"
   },

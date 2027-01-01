@@ -1,7 +1,7 @@
 # Smooth Music
 
 ![Release](https://img.shields.io/github/v/release/hizore/smooth-music?display_name=tag&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)
-![Platform](https://img.shields.io/badge/%D0%BF%D0%BB%D0%B0%D1%82%D1%84%D0%BE%D1%80%D0%BC%D0%B0-Windows%2010%2F11%20x64-5b8def)
+![Platform](https://img.shields.io/badge/%D0%BF%D0%BB%D0%B0%D1%82%D1%84%D0%BE%D1%80%D0%BC%D0%B0-Windows%2010%2F11%20%7C%20Linux%20x64-5b8def)
 ![License](https://img.shields.io/github/license/hizore/smooth-music)
 ![Tests](https://img.shields.io/badge/unit--tests-54%20passed-38b27a)
 
@@ -9,9 +9,11 @@
 
 > Независимый проект. Не является официальным приложением Google, YouTube или Discord.
 
-## Скачать для Windows
+## Скачать
 
-Готовые сборки лежат на странице **[Releases → последний релиз](https://github.com/hizore/smooth-music/releases/latest)**:
+Готовые сборки лежат на странице **[Releases → последний релиз](https://github.com/hizore/smooth-music/releases/latest)**.
+
+### Windows 10 / 11 (x64)
 
 | Вариант | Файл | Когда выбирать |
 | --- | --- | --- |
@@ -19,12 +21,33 @@
 | **Portable (без установки)** | **[Smooth-Music-1.0.0-x64.exe](https://github.com/hizore/smooth-music/releases/download/v1.0.0/Smooth-Music-1.0.0-x64.exe)** (~127 МБ) | Просто запустите `.exe` — ничего в систему не устанавливается. |
 
 - **Предупреждение Windows SmartScreen:** сборки не подписаны платным сертификатом подписи кода, поэтому при первом запуске Windows может показать синее окно защиты. Нажмите **«Подробнее» → «Выполнить в любом случае»**.
-- **Проверка целостности скачанного файла (SHA-256):** рядом с релизом выложен файл `SHA256SUMS.txt`. Сверить хэш в PowerShell:
-  ```powershell
-  Get-FileHash "$HOME\Downloads\Smooth-Music-Setup-1.0.0-x64.exe" -Algorithm SHA256
+
+### Linux (x86_64 / amd64)
+
+Проверено на настоящем Linux (Debian): все unit-тесты, запуск AppImage и `.deb`, живое слежение за папкой (`inotify`), чтение тегов и воспроизведение локального аудио — всё работает.
+
+| Вариант | Файл | Как установить и запустить |
+| --- | --- | --- |
+| **AppImage (универсальный, без установки)** | **[Smooth-Music-1.0.0-linux-x86_64.AppImage](https://github.com/hizore/smooth-music/releases/download/v1.0.0/Smooth-Music-1.0.0-linux-x86_64.AppImage)** (~137 МБ) | `chmod +x Smooth-Music-1.0.0-linux-x86_64.AppImage && ./Smooth-Music-1.0.0-linux-x86_64.AppImage` |
+| **Пакет Debian / Ubuntu (`.deb`)** | **[Smooth-Music-1.0.0-linux-amd64.deb](https://github.com/hizore/smooth-music/releases/download/v1.0.0/Smooth-Music-1.0.0-linux-amd64.deb)** (~110 МБ) | `sudo apt install ./Smooth-Music-1.0.0-linux-amd64.deb` — сам подтянет системные библиотеки (`libgtk-3-0`, `libnss3`, `libnotify4` и др.) и создаст пункт меню. Удаление: `sudo apt remove smooth-music`. |
+
+Особенности запуска на Linux:
+- **Если AppImage пишет про `libfuse.so.2`:** на новых дистрибутивах (`Debian 13`, `Ubuntu 24.04+`) пакет FUSE 2 может быть не установлен. Установите его (`sudo apt install libfuse2t64`, на старых версиях — `sudo apt install libfuse2`) **или запустите AppImage вообще без FUSE**:
+  ```bash
+  chmod +x Smooth-Music-1.0.0-linux-x86_64.AppImage
+  ./Smooth-Music-1.0.0-linux-x86_64.AppImage --appimage-extract
+  ./squashfs-root/AppRun
   ```
-- Перед обновлением закройте запущенную старую копию плеера, затем запустите новый установщик — он обновит программу и ярлыки, сохранив ваш профиль и сессию.
-- Полные треки из каталога и синхронизация личной библиотеки требуют входа в ваш Google-аккаунт через кнопку **«Войти»** внутри приложения. YouTube может запрашивать подтверждение «Я не робот» на некоторых IP-адресах.
+- **`yt-dlp` и `ffmpeg` на Linux ставятся автоматически:** при первом скачивании трека плеер скачает официальный статический бинарник `yt-dlp_linux` (Python **не нужен**) и официальный статический `ffmpeg`/`ffprobe` из `yt-dlp/FFmpeg-Builds` с **проверкой SHA-256** в личную папку данных пользователя. Если `yt-dlp` или `ffmpeg` уже установлены в системе (например, через `apt` или `pip`), используется системная версия. Для решения JS-подписей YouTube `yt-dlp` автоматически подхватывает системный `node`, если он установлен.
+- Используется штатная системная рамка окна вашего оконного менеджера (без встроенной Windows-полосы заголовка).
+
+### Проверка целостности файлов (SHA-256)
+
+Рядом с релизом выложен файл `SHA256SUMS.txt` с хэшами всех четырёх установщиков и пакетов. Сверить хэш:
+- **Windows (PowerShell):** `Get-FileHash "$HOME\Downloads\Smooth-Music-Setup-1.0.0-x64.exe" -Algorithm SHA256`
+- **Linux:** `sha256sum -c SHA256SUMS.txt` (в папке со скачанными файлами)
+
+Перед обновлением закройте запущенную старую копию плеера. Полные треки из каталога и синхронизация личной библиотеки требуют входа в ваш Google-аккаунт через кнопку **«Войти»** внутри приложения. YouTube может запрашивать подтверждение «Я не робот» на некоторых IP-адресах.
 
 ## Что умеет
 
@@ -39,9 +62,11 @@
 
 ## Скриншоты
 
-| Главная и плеер | «Волна» и развёрнутый плеер | Локальная музыка в «Загрузках» |
-| --- | --- | --- |
-| ![Главная](docs/screenshots/home.png) | ![Волна](docs/screenshots/wave-player.png) | ![Локальная музыка](docs/screenshots/local-downloads.png) |
+| Главная и плеер | «Волна» и развёрнутый плеер |
+| --- | --- |
+| ![Главная](docs/screenshots/home.png) | ![Волна](docs/screenshots/wave-player.png) |
+| **Локальная музыка в «Загрузках» (Windows)** | **Linux-сборка из `.deb` на реальном X11** |
+| ![Локальная музыка](docs/screenshots/local-downloads.png) | ![Linux](docs/screenshots/linux.png) |
 
 ## Безопасность и приватность
 
@@ -78,10 +103,13 @@ Windows использует компактный 30px titlebar с собств�
 
 ```bash
 npm run prepare:bin      # 1. скачать официальный yt-dlp.exe в server/bin с проверкой SHA-256 (один раз после клонирования)
-npm run build:release    # 2. собрать и установщик, и portable одним проходом
-npm run build:installer  # только установщик NSIS
-npm run build:desktop    # только portable
+npm run build:release    # 2. собрать и установщик, и portable одним проходом (Windows)
+npm run build:installer  # только установщик NSIS (Windows)
+npm run build:desktop    # только portable (Windows)
+npm run build:linux      # сборка под Linux на самой Linux-машине: AppImage и .deb в release/
 ```
+
+На Linux собирайте Linux-пакеты **на Linux-машине** (`npm ci`, затем `npm run build:linux` или `npx electron-builder --linux AppImage deb --x64`): кросс-сборка AppImage с Windows невозможна из-за отсутствия Linux-инструмента `mksquashfs`. Нативная сборка на Linux успешно проверена на Debian 13 (в том числе запуск через WSL + WSLg X11).
 
 - **Установщик Windows (NSIS)**: `release/Smooth-Music-Setup-1.0.0-x64.exe` — полноценный мастер установки с выбором папки (по умолчанию `%LOCALAPPDATA%\Programs\Smooth Music`, без обязательного запроса администратора), ярлыками на рабочем столе и в меню «Пуск» и штатным деинсталлятором в «Установка и удаление программ». По умолчанию ставится для текущего пользователя; при выборе установки для всех пользователей поддерживается elevation.
 - **Portable без установки**: `release/Smooth-Music-1.0.0-x64.exe` (имя зависит от версии/архитектуры). `server/bin/**` распаковывается из asar: внешний процесс не может запускать `.exe` прямо из архива. Установщик и portable не подписаны сертификатом Windows — Windows SmartScreen при первом запуске может показать предупреждение («Подробнее» → «Выполнить в любом случае»).

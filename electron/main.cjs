@@ -451,8 +451,9 @@ async function bootstrap() {
           const deadline = Date.now() + 10000;
           const check = () => {
             const result = {
-              appShell: Boolean(document.querySelector('.app-shell.is-desktop')),
-              titlebar: Boolean(document.querySelector('.desktop-titlebar')),
+              appShell: Boolean(document.querySelector('.app-shell')),
+              titlebar: ${process.platform === 'win32' ? "Boolean(document.querySelector('.desktop-titlebar'))" : 'true'},
+              platform: navigator.platform,
               bridge: Boolean(window.smoothDesktop),
               body: document.body.innerText.slice(0, 200),
             };

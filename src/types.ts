@@ -124,6 +124,7 @@ export type LibraryKind = 'liked' | 'playlists' | 'history';
 
 export interface DesktopBridge {
   isDesktop: true;
+  platform?: string;
   login(): Promise<AuthStatus>;
   logout(): Promise<AuthStatus>;
   getAuthStatus(): Promise<AuthStatus>;
