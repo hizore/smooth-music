@@ -1,0 +1,14 @@
+const { app, BrowserWindow, dialog } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const directory = process.env.SMOOTH_PERSISTENCE_TEST_DIR || fs.mkdtempSync(path.join(process.env.TEMP || os.tmpdir(), 'smooth-persistence-'));
+app.setPath('userData', directory);
+process.env.SMOOTH_DATA_DIR = directory;
+process.env.SMOOTH_DISCORD_RPC_ENABLED = 'false';
+app.commandLine.appendSwitch('remote-debugging-port', '9336');
+app.commandLine.appendSwitch('disable-gpu');
+BrowserWindow.prototype.show = function () {};
+dialog.showErrorBox = (_title, message) => console.error(message);
+console.log(`PERSISTENCE_TEST_PROFILE:${directory}`);
+require('../electron/main.cjs');

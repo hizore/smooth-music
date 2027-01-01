@@ -1,0 +1,15 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.svg text eol=lf
+*.m4a binary
+*.mp3 binary
+*.flac binary
+*.ogg binary
+*.opus binary
+*.wav binary

@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+const port=process.argv[2]||'9334';
+const targets=await fetch(`http://127.0.0.1:${port}/json/list`).then(r=>r.json());
+const target=targets.find(t=>t.type==='page'&&/localhost:\d+|127\.0\.0\.1:\d+/.test(t.url));
+const socket=new WebSocket(target.webSocketDebuggerUrl);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j});
+let id=0;const pending=new Map();socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const p=pending.get(m.id);pending.delete(m.id);if(p)m.error?p.reject(new Error(m.error.message)):p.resolve(m.result)}};
+const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});socket.send(JSON.stringify({id:n,method,params}))});
+const evaluate=async expression=>(await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true})).result.value;
+await send('Runtime.enable');await send('Page.enable');
+await evaluate('window.smoothDesktop.setVolume(0)');
+const point=await evaluate(`(()=>{const r=document.querySelector('.main-play-button').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+await send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});
+let started=false;
+for(let i=0;i<100;i++){if(await evaluate('document.querySelector(".main-play-button").getAttribute("aria-label").startsWith("Пауза")')){started=true;break}await new Promise(r=>setTimeout(r,250))}
+const state=await evaluate('(async()=>({started:true,player:await window.smoothDesktop.getPlayback(),rpc:await window.smoothDesktop.getRpcStatus(),label:document.querySelector(".player-track-info").innerText,toast:document.querySelector(".toast")?.innerText}))()');
+console.log(JSON.stringify({...state,started},null,2));
+assert(started,'Native player did not start');
+await new Promise(r=>setTimeout(r,1200));
+const actual=await evaluate('window.smoothDesktop.getPlayback()');
+console.log('Actual playback after metadata:', JSON.stringify({isPlaying:actual.isPlaying,position:actual.position,duration:actual.duration,isPreview:actual.track?.isPreview}));
+assert(actual.position>0 && actual.duration>25 && actual.duration<35);
+await evaluate('window.smoothDesktop.pause()');
+await evaluate('window.smoothDesktop.setVolume(0.68)');
+socket.close();

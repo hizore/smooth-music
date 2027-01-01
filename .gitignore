@@ -1,0 +1,45 @@
+# Dependencies and build output
+node_modules/
+dist/
+release/
+*.tsbuildinfo
+
+# Local environment & secrets (only .env.example is tracked)
+.env
+.env.*
+!.env.example
+
+# Downloaded third-party executables (fetched and SHA-256 verified at runtime or via prepare:bin)
+*.exe
+*.dll
+*.blockmap
+server/bin/*.zip
+
+# Cookies, browser sessions and local user profiles
+cookies*.txt
+cookies*.json
+*cookie*.db
+*cookie*.sqlite
+.cache/
+.vite/
+user-data/
+userdata/
+profiles/
+
+# Logs, partial downloads and temp files
+*.log
+*.tmp
+*.part
+*.crdownload
+
+# Test reports and artifacts
+playwright-report/
+test-results/
+server/tests/results/
+
+# IDE and OS metadata
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
